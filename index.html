@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Estimate farming time from your strength per tick and target in Super Power Training Simulator.">
+<meta name="theme-color" content="#101414">
+<title>Farm Time Calculator · SPTS</title>
+<style>
+:root{color-scheme:dark;--bg:#101414;--card:#191e1e;--edge:#313b39;--ink:#f3f6f4;--muted:#aebfba;--mint:#a6f6cc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,"Segoe UI",sans-serif}
+main{width:min(1080px,calc(100% - 48px));margin:auto;padding:44px 0 52px}
+.brand{display:flex;align-items:center;gap:12px;font-size:.875rem;font-weight:650;color:var(--muted)}
+.mark{width:37px;height:37px;border-radius:11px;display:grid;place-items:center;color:var(--mint);background:#22372e;font-size:1.45rem}
+header{margin-bottom:30px}
+h1{font-size:clamp(2.5rem,6vw,4.2rem);letter-spacing:-.065em;line-height:1.07;margin:27px 0 10px}
+header p{color:var(--muted);margin:0}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.card{border:1px solid var(--edge);border-radius:22px;background:var(--card);padding:26px;min-width:0}
+h2{font-size:1.25rem;letter-spacing:-.025em;margin:0 0 19px}
+.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 13px}
+label,.label{display:block;margin-bottom:7px;font-size:.875rem;font-weight:650}
+.small{color:var(--muted);font-size:.875rem;font-weight:400}
+.control{display:flex;min-width:0;align-items:center;border:1px solid #3b4946;border-radius:10px;background:#111616;min-height:48px}
+.control:focus-within{border-color:var(--mint);outline:1px solid var(--mint)}
+.control:has([aria-invalid="true"]){border-color:#ffb5a6}
+input,select,button{font:inherit;color:inherit}
+input,select{border:0;background:transparent;outline:none}
+input{width:100%;min-width:0;padding:11px 10px 11px 12px;font-variant-numeric:tabular-nums}
+select{width:70px;flex:0 0 70px;border-left:1px solid #3b4946;height:32px;padding:0 16px 0 9px;appearance:none;background:center right 9px / 8px 6px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6'%3E%3Cpath d='m1 1 3 3 3-3' fill='none' stroke='%23a6f6cc' stroke-width='1.4'/%3E%3C/svg%3E")}
+option{background:#19201e}
+.suffix{white-space:nowrap;padding:0 10px;color:var(--muted);font-size:.875rem}
+.submit{width:100%;margin-top:19px;min-height:49px;border:0;border-radius:10px;background:var(--mint);color:#10231a;font-weight:750;cursor:pointer}
+.submit:hover{background:#c8ffdf}
+button:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.examples{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.example-label{margin-top:17px}
+.example{background:#202927;border:1px solid #3b4946;border-radius:8px;padding:6px 10px;font-size:.875rem;cursor:pointer}
+.example:hover{border-color:var(--mint);color:var(--mint)}
+.error{margin:12px 0 0;color:#ffb5a6;font-size:.875rem}
+.result{display:flex;flex-direction:column;position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 98% 6%,#244838,transparent 68%),#17251f;border-color:#345344}
+.result::before{content:"";position:absolute;z-index:-1;inset:0;background:repeating-linear-gradient(115deg,transparent 0 27px,#a6f6cc0c 28px 29px,transparent 30px 48px);mask-image:linear-gradient(125deg,transparent 38%,black)}
+.result-title{display:flex;align-items:center;gap:10px;color:#d0ecde}
+.clock{width:19px;height:19px;border:2px solid var(--mint);border-radius:50%;display:inline-block;position:relative}
+.clock::before{content:"";position:absolute;left:7px;top:3px;width:4px;height:5px;border-left:2px solid var(--mint);border-bottom:2px solid var(--mint)}
+.time{font-size:clamp(2rem,4.6vw,3.65rem);font-weight:750;line-height:1.1;letter-spacing:-.045em;color:var(--mint);overflow-wrap:anywhere;margin:17px 0 10px}
+.detail{margin:0 0 20px;color:#bfd8ca;overflow-wrap:anywhere}
+.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:11px;margin:auto 0 0}
+.stats div{padding:13px 11px;background:#111b17;border:1px solid #364b41;border-radius:12px;min-width:0}
+dt{font-size:.875rem;color:var(--muted)}
+dd{margin:3px 0 0;font-weight:700;font-size:1.13rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+footer{color:var(--muted);font-size:.875rem;margin-top:17px}
+@media(max-width:760px){main{width:min(540px,calc(100% - 32px));padding-top:29px}.layout{grid-template-columns:1fr}.card{padding:20px}.time{margin-top:3px}}
+@media(max-width:380px){.field-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><span class="mark" aria-hidden="true">↯</span>Super Power Training Simulator</div>
+    <h1>Farm Time Calculator</h1>
+    <p>Enter the strength you gain per tick and the goal you want to reach.</p>
+  </header>
+  <div class="layout">
+    <section class="card" aria-labelledby="input-title">
+      <h2 id="input-title">Farming inputs</h2>
+      <form id="calculator" novalidate>
+        <div class="field-grid">
+          <div>
+            <label for="gain">Strength per tick</label>
+            <div class="control">
+              <input id="gain" inputmode="decimal" maxlength="45" value="8.186" required>
+              <select id="gain-unit" aria-label="Strength per tick unit"><option value="0">×1</option><option value="3">K</option><option value="6">M</option><option value="9">B</option><option value="12" selected>T</option><option value="15">Qa</option><option value="18">Qi</option></select>
+            </div>
+          </div>
+          <div>
+            <label for="target">Target strength</label>
+            <div class="control">
+              <input id="target" inputmode="decimal" maxlength="45" value="3" required>
+              <select id="target-unit" aria-label="Target strength unit"><option value="0">×1</option><option value="3">K</option><option value="6">M</option><option value="9">B</option><option value="12">T</option><option value="15" selected>Qa</option><option value="18">Qi</option></select>
+            </div>
+          </div>
+          <div>
+            <label for="current">Current strength</label>
+            <div class="control">
+              <input id="current" inputmode="decimal" maxlength="45" placeholder="0" aria-label="Current strength, defaults to zero">
+              <select id="current-unit" aria-label="Current strength unit"><option value="0">×1</option><option value="3">K</option><option value="6">M</option><option value="9">B</option><option value="12" selected>T</option><option value="15">Qa</option><option value="18">Qi</option></select>
+            </div>
+          </div>
+          <div>
+            <label for="interval">Seconds per tick</label>
+            <div class="control">
+              <input id="interval" inputmode="decimal" maxlength="45" value="0.717" required>
+              <span class="suffix">sec</span>
+            </div>
+          </div>
+        </div>
+        <p id="error" class="error" role="alert" hidden></p>
+        <button type="submit" class="submit">Calculate time</button>
+      </form>
+      <div class="small example-label">Try an example</div>
+      <div class="examples">
+        <button type="button" class="example" data-gain="8.186" data-target="3">8.186 T to 3 Qa</button>
+        <button type="button" class="example" data-gain="1.536" data-target="10">1.536 T to 10 Qa</button>
+      </div>
+    </section>
+    <section class="card result" aria-labelledby="result-title" aria-live="polite" aria-atomic="true">
+      <h2 id="result-title" class="result-title"><span class="clock" aria-hidden="true"></span>Estimated time</h2>
+      <p id="time" class="time">—</p>
+      <p id="detail" class="detail"></p>
+      <dl class="stats">
+        <div><dt>Ticks needed</dt><dd id="ticks">—</dd></div>
+        <div><dt>Strength remaining</dt><dd id="remaining">—</dd></div>
+      </dl>
+    </section>
+  </div>
+  <footer>Estimates round up to a whole tick and assume a constant farming rate. 1 Qa = 1,000 T.</footer>
+</main>
+<script>
+'use strict';
+
+const precision = 12;
+const scale = 10n ** BigInt(precision);
+const integer = new Intl.NumberFormat('en-US');
+const units = ['','K','M','B','T','Qa','Qi'];
+const el = id => document.getElementById(id);
+
+function decimal(text, unit = 0) {
+  const parts = /^(?:(\d+)(?:[.,](\d+))?|[.,](\d+))$/.exec(text.trim());
+  if (!parts) return null;
+  const fraction = parts[2] ?? parts[3] ?? '';
+  if (fraction.length > precision) return null;
+  const digits = (parts[1] ?? '0') + fraction.padEnd(precision, '0');
+  return BigInt(digits) * 10n ** BigInt(unit);
+}
+
+function calculate(gain, target, current, interval) {
+  const remaining = target > current ? target - current : 0n;
+  const ticks = (remaining + gain - 1n) / gain;
+  return { remaining, ticks, seconds: ticks * interval };
+}
+
+function formatDecimal(value, divisor = scale, places = 3) {
+  const multiplier = 10n ** BigInt(places);
+  const rounded = (value * multiplier + divisor / 2n) / divisor;
+  const whole = integer.format(rounded / multiplier);
+  const fraction = String(rounded % multiplier).padStart(places, '0').replace(/0+$/, '');
+  return fraction ? whole + '.' + fraction : whole;
+}
+
+function duration(value) {
+  if (value > 0n && value < scale / 1000n) return '<0.001 sec';
+  const millisecond = scale / 1000n;
+  value = (value + millisecond / 2n) / millisecond * millisecond;
+  const parts = [];
+  const steps = [[86400n, 'd'], [3600n, 'h'], [60n, 'min']];
+  for (const [seconds, label] of steps) {
+    const quantum = seconds * scale;
+    const count = value / quantum;
+    if (count) parts.push(integer.format(count) + ' ' + label);
+    value %= quantum;
+  }
+  if (value > 0n || parts.length === 0) {
+    parts.push(formatDecimal(value) + ' sec');
+  }
+  return parts.join(' ');
+}
+
+function formatStrength(value) {
+  let index = units.length - 1;
+  while (index > 0 && value < scale * 1000n ** BigInt(index)) index--;
+  if (value > 0n && value < scale / 1000n) return '<0.001';
+  const divisor = scale * 1000n ** BigInt(index);
+  return formatDecimal(value, divisor) + (index ? ' ' + units[index] : '');
+}
+
+function read(id, positive) {
+  const input = el(id);
+  const power = Number(el(id + '-unit')?.value ?? 0);
+  const text = id === 'current' && !input.value.trim() ? '0' : input.value;
+  const value = decimal(text, power);
+  const valid = value !== null && (!positive || value > 0n);
+  input.setAttribute('aria-invalid', String(!valid));
+  return valid ? value : null;
+}
+
+function update(focusError = false) {
+  const gain = read('gain', true);
+  const target = read('target', false);
+  const current = read('current', false);
+  const interval = read('interval', true);
+  const invalid = el('calculator').querySelector('[aria-invalid="true"]');
+  el('error').hidden = !invalid;
+  if (invalid) {
+    el('error').textContent = 'Enter valid numbers with up to 12 decimal places. Strength per tick and seconds per tick must be greater than zero.';
+    for (const id of ['time', 'detail', 'ticks', 'remaining']) el(id).textContent = id === 'detail' ? '' : '—';
+    if (focusError) invalid.focus();
+    return;
+  }
+  const result = calculate(gain, target, current, interval);
+  el('time').textContent = duration(result.seconds);
+  el('detail').textContent = result.ticks === 0n ? 'You have reached your target.' :
+    'Total: ' + formatDecimal(result.seconds, scale, precision) + ' sec';
+  el('ticks').textContent = integer.format(result.ticks);
+  el('remaining').textContent = formatStrength(result.remaining);
+}
+
+el('calculator').addEventListener('submit', event => {
+  event.preventDefault();
+  update(true);
+});
+el('calculator').addEventListener('input', () => update());
+el('calculator').addEventListener('change', () => update());
+for (const button of document.querySelectorAll('.example')) {
+  button.addEventListener('click', () => {
+    el('gain').value = button.dataset.gain;
+    el('gain-unit').value = '12';
+    el('target').value = button.dataset.target;
+    el('target-unit').value = '15';
+    el('current').value = '';
+    el('current-unit').value = '12';
+    el('interval').value = '0.717';
+    update();
+  });
+}
+update();
+</script>
+</body>
+</html>
