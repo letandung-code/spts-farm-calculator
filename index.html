@@ -63,7 +63,7 @@ button:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
 .time{font-size:clamp(2rem,4.6vw,3.65rem);font-weight:750;line-height:1.16;letter-spacing:-.045em;color:var(--mint);overflow-wrap:anywhere;margin:17px 0 10px;font-variant-numeric:tabular-nums}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .odometer-digit{display:inline-block;height:1.16em;overflow:hidden;vertical-align:top}
-.odometer-roll{display:flex;flex-direction:column;animation:roll-digit 75ms ease-out both}
+.odometer-roll{display:flex;flex-direction:column;animation:roll-digit 110ms ease-in-out both}
 @keyframes roll-digit{to{transform:translateY(-50%)}}
 @media(prefers-reduced-motion:reduce){.odometer-roll{animation:none;transform:translateY(-50%)}}
 .detail{margin:0 0 20px;color:#bfd8ca;overflow-wrap:anywhere}
@@ -153,6 +153,8 @@ const secondsPerTick = decimal('0.717');
 const integer = new Intl.NumberFormat('en-US');
 const units = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No'];
 const timeUnits = [[86400n, 'd'], [3600n, 'h'], [60n, 'min'], [1n, 'sec']];
+const odometerDuration = 1900;
+const odometerStep = 115;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const el = id => document.getElementById(id);
 let shownSeconds = 0n;
@@ -232,10 +234,11 @@ function animateTime(seconds, replay) {
   let paintedAt = -Infinity;
   function advance(now) {
     startedAt ??= now;
-    const progress = Math.min((now - startedAt) / 780, 1);
-    if (progress === 1 || now - paintedAt >= 60) {
-      const eased = 1 - (1 - progress) ** 3;
-      const next = start + (seconds - start) * BigInt(Math.floor(eased * 10000)) / 10000n;
+    const progress = Math.min((now - startedAt) / odometerDuration, 1);
+    if (progress === 1 || now - paintedAt >= odometerStep) {
+      const eased = progress * progress * (3 - 2 * progress);
+      const fraction = BigInt(Math.round(eased * 10000));
+      const next = start + ((seconds - start) * fraction + 5000n) / 10000n;
       if (next !== shownSeconds) paintTime(next, true);
       paintedAt = now;
     }
@@ -243,7 +246,7 @@ function animateTime(seconds, replay) {
       frame = requestAnimationFrame(advance);
     } else {
       function finish(time) {
-        if (time - now < 90) frame = requestAnimationFrame(finish);
+        if (time - now < odometerStep) frame = requestAnimationFrame(finish);
         else paintTime(seconds);
       }
       frame = requestAnimationFrame(finish);
