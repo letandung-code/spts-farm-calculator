@@ -47,6 +47,16 @@ input,select{border:0;background:transparent;outline:none}
 input{width:100%;min-width:0;padding:11px 10px 11px 12px;font-variant-numeric:tabular-nums}
 select{width:70px;flex:0 0 70px;border-left:1px solid #3b4946;height:32px;padding:0 16px 0 9px;appearance:none;background:center right 9px / 8px 6px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6'%3E%3Cpath d='m1 1 3 3 3-3' fill='none' stroke='%23a6f6cc' stroke-width='1.4'/%3E%3C/svg%3E")}
 option{background:#19201e}
+.stat-picker{min-width:0;margin:0 0 16px;padding:0;border:0}
+.stat-picker legend{margin-bottom:7px;padding:0;font-size:.875rem;font-weight:650}
+.stat-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.stat-option{margin:0;cursor:pointer}
+.stat-option span{display:grid;place-items:center;min-height:44px;height:100%;padding:6px;border:1px solid #3b4946;border-radius:9px;background:#111616;color:#dbece4;text-align:center;line-height:1.2}
+.stat-option input:checked + span{background:var(--mint);border-color:var(--mint);color:#10231a}
+.stat-option input:focus-visible + span{outline:2px solid var(--mint);outline-offset:2px}
+.training-method{margin-bottom:16px}
+.training-method select{width:100%;height:44px;border:1px solid #3b4946;border-radius:9px;background-color:#111616;padding-left:12px}
+.training-method select:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 .submit{width:100%;margin-top:19px;min-height:49px;border:0;border-radius:10px;background:var(--mint);color:#10231a;font-weight:750;cursor:pointer}
 .submit:hover{background:#c8ffdf}
 button:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
@@ -99,6 +109,30 @@ footer{width:fit-content;color:#dbece4;font-size:.875rem;margin-top:17px;padding
     <section class="card" aria-labelledby="input-title">
       <h2 id="input-title">Farming inputs</h2>
       <form id="calculator" novalidate>
+        <fieldset class="stat-picker">
+          <legend>Training stat</legend>
+          <div class="stat-options">
+            <label class="stat-option">
+              <input class="sr-only" type="radio" name="stat" value="fist" checked>
+              <span>Fist Strength</span>
+            </label>
+            <label class="stat-option">
+              <input class="sr-only" type="radio" name="stat" value="body">
+              <span>Body Toughness</span>
+            </label>
+            <label class="stat-option">
+              <input class="sr-only" type="radio" name="stat" value="psychic">
+              <span>Psychic Power</span>
+            </label>
+          </div>
+        </fieldset>
+        <div class="training-method" id="body-training" hidden>
+          <label for="training-method">Training method</label>
+          <select id="training-method">
+            <option value="area">Training area</option>
+            <option value="push-ups">Push-ups</option>
+          </select>
+        </div>
         <div class="field-grid">
           <div>
             <label for="gain">Strength per tick</label>
@@ -141,7 +175,7 @@ footer{width:fit-content;color:#dbece4;font-size:.875rem;margin-top:17px;padding
       </dl>
     </section>
   </div>
-  <footer>Each tick takes 0.717 seconds. Estimates round up to a whole tick. 1 Qa = 1,000 T.</footer>
+  <footer><span id="tick-rate">Fist Strength · 0.717 seconds per tick.</span> Estimates round up to a whole tick. 1 Qa = 1,000 T.</footer>
   <section class="card history" aria-labelledby="history-title">
     <h2 id="history-title">Calculation history</h2>
     <p class="small" id="history-empty">Select Calculate time to save your first calculation.</p>
@@ -178,7 +212,12 @@ footer{width:fit-content;color:#dbece4;font-size:.875rem;margin-top:17px;padding
 
 const precision = 12;
 const scale = 10n ** BigInt(precision);
-const secondsPerTick = decimal('0.717');
+const trainingModes = {
+  fist: { stat: 'fist', label: 'Fist Strength', seconds: '0.717' },
+  area: { stat: 'body', label: 'Body Toughness (Training area)', seconds: '1.266' },
+  'push-ups': { stat: 'body', label: 'Body Toughness (Push-ups)', seconds: '0.719' },
+  psychic: { stat: 'psychic', label: 'Psychic Power', seconds: '1.514' },
+};
 const integer = new Intl.NumberFormat('en-US');
 const units = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No'];
 const timeUnits = [[86400n, 'd'], [3600n, 'h'], [60n, 'min'], [1n, 'sec']];
@@ -205,10 +244,15 @@ function decimal(text, unit = 0) {
   return BigInt(digits) * 10n ** BigInt(unit);
 }
 
-function calculate(gain, target, current) {
+function calculate(gain, target, current, secondsPerTick) {
   const remaining = target > current ? target - current : 0n;
   const ticks = (remaining + gain - 1n) / gain;
   return { remaining, ticks, seconds: ticks * secondsPerTick };
+}
+
+function selectedTraining() {
+  const stat = el('calculator').elements.stat.value;
+  return stat === 'body' ? el('training-method').value : stat;
 }
 
 function formatDecimal(value, divisor = scale, places = 3) {
@@ -330,6 +374,8 @@ function renderHistory() {
   const rows = document.createDocumentFragment();
   for (const entry of calculationHistory) {
     const row = el('history-row').content.firstElementChild.cloneNode(true);
+    const mode = Object.hasOwn(trainingModes, entry.training) ? entry.training : 'fist';
+    const training = trainingModes[mode];
     row.querySelector('strong').textContent = entry.duration;
     const strength = id => {
       const { value, unit } = entry.inputs[id];
@@ -337,12 +383,15 @@ function renderHistory() {
       return (value || '0') + (suffix ? ' ' + suffix : '');
     };
     row.querySelector('p').textContent =
-      strength('gain') + ' per tick · Target ' + strength('target') + ' · Current ' + strength('current');
+      training.label + ' · ' + strength('gain') + ' per tick · Target ' +
+      strength('target') + ' · Current ' + strength('current');
     const date = new Date(entry.savedAt);
     const time = row.querySelector('time');
     time.dateTime = date.toISOString();
     time.textContent = historyDate.format(date);
     row.querySelector('button').addEventListener('click', () => {
+      el('calculator').elements.stat.value = training.stat;
+      if (training.stat === 'body') el('training-method').value = mode;
       for (const id of fieldIds) {
         el(id).value = entry.inputs[id].value;
         el(id + '-unit').value = entry.inputs[id].unit;
@@ -361,7 +410,7 @@ function saveCalculation(seconds) {
     value: el(id).value.trim(),
     unit: el(id + '-unit').value,
   }]));
-  const entry = { inputs, duration: timeText(seconds), savedAt: Date.now() };
+  const entry = { inputs, training: selectedTraining(), duration: timeText(seconds), savedAt: Date.now() };
   const previous = (historyCanPersist ? loadHistory() : null) ?? calculationHistory;
   calculationHistory = [entry, ...previous].slice(0, historyLimit);
   const status = el('history-status');
@@ -378,6 +427,9 @@ function saveCalculation(seconds) {
 }
 
 function update(focusError = false, replay = false) {
+  const training = trainingModes[selectedTraining()];
+  el('body-training').hidden = training.stat !== 'body';
+  el('tick-rate').textContent = training.label + ' · ' + training.seconds + ' seconds per tick.';
   const gain = read('gain', true);
   const target = read('target', false);
   const current = read('current', false);
@@ -392,7 +444,7 @@ function update(focusError = false, replay = false) {
     if (focusError) invalid.focus();
     return;
   }
-  const result = calculate(gain, target, current);
+  const result = calculate(gain, target, current, decimal(training.seconds));
   const wholeSeconds = (result.seconds + scale / 2n) / scale;
   animateTime(wholeSeconds, replay);
   el('detail').textContent = result.ticks === 0n ? 'You have reached your target.' :
